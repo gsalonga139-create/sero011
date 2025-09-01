@@ -1,0 +1,354 @@
+#include <iostream>
+#include <string>
+#include <vector>
+#include <sstream>
+#include <algorithm>
+#include <fstream>
+#include <map>
+#include <sstream>
+
+using namespace std;
+
+struct MTrieNode
+{
+public:
+    MTrieNode *children[2];
+    char value;
+    bool IsEndOf;
+
+    MTrieNode()
+    {
+        value = '\0';
+        bool IsEndOf;
+        children[0] = children[1] = nullptr;
+    }
+};
+
+class MTrie
+{
+private:
+    MTrieNode *root;
+    map<char, string> Morse;
+    map<string, char> RevMorse;
+
+public:
+    MTrie()
+    {
+        root = new MTrieNode();
+        initializeMorseCode();
+    }
+
+    map<char, string> initializeMorseCode()
+    {
+        Morse = {
+            {'A', ".-"}, {'B', "-..."}, {'C', "-.-."}, {'D', "-.."}, {'E', "."}, {'F', "..-."}, {'G', "--."}, {'H', "...."}, {'I', ".."}, {'J', ".---"}, {'K', "-.-"}, {'L', ".-.."}, {'M', "--"}, {'N', "-."}, {'O', "---"}, {'P', ".--."}, {'Q', "--.-"}, {'R', ".-."}, {'S', "..."}, {'T', "-"}, {'U', "..-"}, {'V', "...-"}, {'W', ".--"}, {'X', "-..-"}, {'Y', "-.--"}, {'Z', "--.."}, {'0', "-----"}, {'1', ".----"}, {'2', "..---"}, {'3', "...--"}, {'4', "....-"}, {'5', "....."}, {'6', "-...."}, {'7', "--..."}, {'8', "---.."}, {'9', "----."}};
+        return Morse;
+    }
+
+    map<string, char> reversedMorse(map<char, string> Morse)
+    {
+
+        for (const auto &x : Morse)
+        {
+            RevMorse[x.second] = x.first;
+        }
+        return RevMorse;
+    }
+
+    void Insert(string morse, char letter)
+    {
+        MTrieNode *node = root;
+        for (char x : morse)
+        {
+            int idx;
+            if (x == '.')
+            {
+                idx = 0;
+            }
+            else
+            {
+                idx = 1;
+            }
+
+            if (node->children[idx] == nullptr)
+            {
+                MTrieNode *newNode = new MTrieNode;
+                node->children[idx] = newNode;
+            }
+
+            node = node->children[idx];
+        }
+        if (!node->IsEndOf)
+        {
+            node->IsEndOf = true;
+            node->value = letter;
+        }
+    }
+
+    int CountNodes(MTrieNode *node)
+    {
+        if (!node)
+            return 0;
+        return 1 + CountNodes(node->children[0]) + CountNodes(node->children[1]);
+    }
+
+    string Encode(MTrieNode *root, string letter)
+    {
+
+        string Encoded;
+        for (char c : letter)
+        {
+            if (c == ' ')
+            {
+                Encoded += '/';
+                Encoded += ' ';
+            }
+            else
+            {
+                string Encodedchar = Encodehelper(root, "", c);
+                if (!Encodedchar.empty())
+                {
+                    Encoded += Encodedchar;
+                    Encoded += ' ';
+                }
+            }
+        }
+        if (!Encoded.empty() && Encoded.back() == ' ')
+        {
+            Encoded.pop_back();
+        }
+
+        return Encoded;
+    }
+
+    string Encodehelper(MTrieNode *node, string path, char letter)
+    {
+        string Encoded;
+        if (!node)
+        {
+            return "";
+        }
+
+        if (node->IsEndOf)
+        {
+
+            if (node->value == letter)
+            {
+                Encoded = path;
+                return Encoded;
+            }
+        }
+
+        if (node->children[0])
+        {
+            string left = Encodehelper(node->children[0], path + ".", letter);
+            if (!left.empty())
+            {
+                return left;
+            }
+        }
+
+        if (node->children[1])
+        {
+            string right = Encodehelper(node->children[1], path + "-", letter);
+            if (!right.empty())
+            {
+                return right;
+            }
+        }
+
+        return Encoded;
+    }
+
+    void buildTrieD()
+    {
+        for (auto &x : Morse)
+        {
+            Insert(x.second, x.first);
+        }
+    }
+
+    string decode(string morse)
+    {
+        string Decoded;
+        MTrieNode *node = root;
+
+        for (char c : morse)
+        {
+            if (c == ' ')
+            {
+                if (node && node->IsEndOf)
+                {
+                    Decoded += node->value;
+                }
+                node = root;
+            }
+
+            else if (c == '/')
+            {
+                if (node && node->IsEndOf)
+                {
+                    Decoded += node->value;
+                }
+                Decoded += ' ';
+                node = root;
+            }
+
+            else
+            {
+                int idx;
+                if (c == '.')
+                {
+                    idx = 0;
+                }
+                else
+                {
+                    idx = 1;
+                }
+                if (node->children[idx])
+                {
+                    node = node->children[idx];
+                }
+            }
+        }
+
+        if (node && node->IsEndOf)
+        {
+            Decoded += node->value;
+        }
+        return Decoded;
+    }
+
+    void dotGenHelper(MTrieNode *node, ofstream &out, string currpath, int checker)
+    {
+
+        string NodeId, label, childpath, childId, color;
+        if (currpath.empty())
+        {
+            NodeId = "R";
+        }
+        else
+        {
+            NodeId = "CL_";
+            for (char c : currpath)
+            {
+                NodeId.push_back(c);
+            }
+        }
+
+        if (!currpath.empty())
+        {
+            if (node->IsEndOf)
+            {
+                label = "\"" + string(1, node->value) + "\"";
+            }
+            else
+            {
+                label = "\"\"";
+            }
+        }
+        else
+        {
+            label = "\"Root\"";
+        }
+
+        out << NodeId << " [label=" << label << "];" << endl;
+
+        for (int i = 0; i < 2; i++)
+        {
+
+            if (node->children[i])
+            {
+                if (i == 0)
+                {
+                    childpath = currpath + "0";
+                    checker += 2;
+                }
+                else
+                {
+                    childpath = currpath + "1";
+                    checker += 1;
+                }
+                childId = "CL_" + childpath;
+
+                if (i == 0)
+                {
+                    color = "brown";
+                }
+                else
+                {
+                    color = "wheat";
+                }
+                out << NodeId << " -> " << childId << " [color=" << color << "];" << endl;
+
+                dotGenHelper(node->children[i], out, childpath, checker);
+            }
+        }
+    }
+
+    void GenDotFile(const string &filename)
+    {
+        ofstream out(filename);
+
+        out << "digraph Trie {" << endl;
+        out << "    node [fontname = \"Arial\"];" << endl;
+        int checker = 0;
+        dotGenHelper(root, out, "", checker);
+        out << "}" << endl;
+        out.close();
+    }
+
+    MTrieNode *getRoot()
+    {
+        return root;
+    }
+};
+
+vector<string> split(const string &s, char delimiter)
+{
+    vector<string> processed;
+    istringstream ss(s);
+    string string;
+    while (getline(ss, string, delimiter))
+    {
+        processed.push_back(string);
+    }
+    return processed;
+}
+
+int main()
+{
+
+    string filename;
+
+    MTrie trie;
+
+    filename = "";
+
+    map<char, string> MorseMap = trie.initializeMorseCode();
+    map<string, char> RevMorseMap = trie.reversedMorse(MorseMap);
+    string code;
+    getline(cin, code);
+    if (code.find('-') != string::npos)
+    {
+        code.erase(remove(code.begin(), code.end(), '\r'), code.end());
+        trie.initializeMorseCode();
+        trie.buildTrieD();
+        string letters = trie.decode(code);
+        vector<string> morse = split(code, ' ');
+        cout << letters << endl;
+    }
+    else
+    {
+        code.erase(remove(code.begin(), code.end(), '\r'), code.end());
+        trie.initializeMorseCode();
+        trie.buildTrieD();
+        string Morse = trie.Encode(trie.getRoot(), code);
+        cout << Morse << endl;
+    }
+
+    filename = "testCase.dot";
+    trie.GenDotFile(filename);
+
+    return 0;
+}
